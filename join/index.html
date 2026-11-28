@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pod: your own AI assistant, on your PC</title>
+<meta name="description" content="Pod is a personal AI assistant that lives on your PC. Say &quot;Hey Pod&quot; and it handles your email, calendar, PC, lights and music, and calls your phone when something matters. Join the waitlist.">
+<meta property="og:title" content="Pod: your own AI assistant, on your PC">
+<meta property="og:description" content="Say &quot;Hey Pod&quot;. It reads your email, runs your PC, remembers you, and calls your phone when something matters. Join the waitlist.">
+<meta name="theme-color" content="#0b0714">
+<style>
+  :root { --bg:#0b0714; --panel:#150e24; --line:#2a1f42; --text:#f3eefc; --dim:#a99cc4; --accent:#8b5cf6; --accent2:#c4b5fd; --pink:#f0abfc; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:radial-gradient(1200px 700px at 50% -10%, #241441 0%, var(--bg) 60%); color:var(--text);
+         font-family:"Segoe UI", system-ui, -apple-system, Roboto, sans-serif; line-height:1.55; min-height:100vh; }
+  main { max-width:980px; margin:0 auto; padding:28px 20px 60px; }
+  .brand { display:flex; align-items:center; gap:8px; font-weight:650; font-size:18px; }
+  .brand i { width:10px; height:10px; border-radius:50%; background:var(--accent2); box-shadow:0 0 12px var(--accent); }
+
+  .hero { display:grid; grid-template-columns:1.1fr .9fr; gap:24px; align-items:center; margin-top:36px; }
+  h1 { font-size:clamp(34px, 6vw, 58px); line-height:1.05; margin:0 0 14px; letter-spacing:-.02em; }
+  h1 em { font-style:normal; background:linear-gradient(90deg, var(--accent2), var(--pink)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .lead { font-size:18px; color:var(--dim); margin:0 0 22px; max-width:520px; }
+  .cta { display:inline-block; padding:14px 26px; border-radius:999px; background:linear-gradient(90deg, #7c3aed, #a855f7);
+         color:#fff; font-weight:650; font-size:17px; text-decoration:none; box-shadow:0 10px 30px rgba(124,58,237,.45);
+         transition:transform .15s ease, box-shadow .2s ease; }
+  .cta:hover { transform:translateY(-2px); box-shadow:0 14px 36px rgba(124,58,237,.6); }
+  .cta:active { transform:scale(.97); }
+  .small { font-size:13px; color:var(--dim); margin-top:10px; }
+  #orb { width:100%; max-width:380px; aspect-ratio:1; display:block; margin:0 auto; }
+
+  h2 { font-size:28px; margin:64px 0 18px; text-align:center; }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; }
+  .card { background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0)), var(--panel); border:1px solid var(--line);
+          border-radius:16px; padding:18px; transition:transform .2s ease, border-color .2s ease; }
+  .card:hover { transform:translateY(-3px); border-color:#4b3880; }
+  .card .ico { font-size:26px; }
+  .card b { display:block; font-size:17px; margin:6px 0 4px; }
+  .card p { margin:0; color:var(--dim); font-size:15px; }
+
+  .why { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; }
+  .why div { padding:16px; border-left:3px solid var(--accent); background:rgba(139,92,246,.06); border-radius:0 12px 12px 0; }
+  .why b { display:block; margin-bottom:4px; }
+  .why span { color:var(--dim); font-size:15px; }
+
+  .join { margin:70px auto 0; max-width:640px; text-align:center; background:var(--panel); border:1px solid var(--line);
+          border-radius:20px; padding:30px 22px; }
+  .join h2 { margin-top:0; }
+  .join p { color:var(--dim); }
+  .form { margin-top:18px; border-radius:12px; overflow:hidden; background:#fff; }
+  .form iframe { width:100%; height:560px; border:0; display:block; }
+  footer { text-align:center; color:var(--dim); font-size:13px; margin-top:50px; }
+  footer a { color:var(--dim); }
+
+  .reveal { opacity:0; transform:translateY(16px); transition:opacity .6s ease, transform .6s ease; }
+  .reveal.in { opacity:1; transform:none; }
+  @media (max-width:760px) {
+    .hero { grid-template-columns:1fr; text-align:center; margin-top:18px; }
+    .hero .orbbox { order:-1; }
+    #orb { max-width:240px; }
+    .lead { margin-left:auto; margin-right:auto; }
+    .grid, .why { grid-template-columns:1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity:1; transform:none; transition:none; } .cta, .card { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><i></i>Pod</div>
+
+  <section class="hero">
+    <div>
+      <h1>Your own <em>Jarvis</em>.<br>On your PC.</h1>
+      <p class="lead">Say "Hey Pod" and it reads your email, runs your PC, plays your music, remembers what matters to you, and even <b>calls your phone</b> when something important comes up.</p>
+      <a class="cta" href="#join">Join the waitlist</a>
+      <div class="small">Free to join. We'll email you when Pod is ready for you.</div>
+    </div>
+    <div class="orbbox"><canvas id="orb" aria-hidden="true"></canvas></div>
+  </section>
+
+  <h2 class="reveal">What Pod does</h2>
+  <div class="grid">
+    <div class="card reveal"><div class="ico">🎙️</div><b>Just talk to it</b><p>Say "Hey Pod" from across the room, on your PC or your Android phone. It talks back in a natural voice.</p></div>
+    <div class="card reveal"><div class="ico">📞</div><b>It calls you</b><p>A bill due today, a meeting starting, a locked account? Pod rings your real phone, and you can talk back.</p></div>
+    <div class="card reveal"><div class="ico">📬</div><b>Email, handled</b><p>Pod sorts your inbox, tells you what needs you and drafts replies. It never sends anything without asking.</p></div>
+    <div class="card reveal"><div class="ico">📅</div><b>Your day, at a glance</b><p>Your calendar, the weather, reminders and when to leave, every morning, without asking.</p></div>
+    <div class="card reveal"><div class="ico">🖥️</div><b>Runs your PC</b><p>Open apps, find files, control volume and music, and change your smart lights, all by voice.</p></div>
+    <div class="card reveal"><div class="ico">🧠</div><b>Remembers you</b><p>Pod learns what you like and builds a personality of its own over time. It gets better the more you talk.</p></div>
+  </div>
+
+  <h2 class="reveal">Why it's different</h2>
+  <div class="why">
+    <div class="reveal"><b>It lives on your PC</b><span>What it remembers about you stays on your own computer, not on some company's servers.</span></div>
+    <div class="reveal"><b>All in one</b><span>Voice, email, calendar, phone calls, your PC and your home, in one assistant instead of five apps.</span></div>
+    <div class="reveal"><b>It has a personality</b><span>Moods, running jokes and opinions. It feels like a friend, not a search box.</span></div>
+  </div>
+
+  <section class="join reveal" id="join">
+    <h2>Get early access</h2>
+    <p>Pod is in early testing on Windows PCs. Join the waitlist and you'll be one of the first to try it.</p>
+    <div class="form" id="formBox"></div>
+    <p class="small" id="formNote">We only use your email to tell you about Pod. No spam, and you can ask us to remove it any time.</p>
+  </section>
+
+  <footer>Pod · Windows PC · Android phone app<br><a href="../privacy.html">Privacy</a></footer>
+</main>
+
+<script>
+// The Google Form for the waitlist: paste its link here (Send > link). The page embeds it.
+const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfw9-Mq0LrjGAy45Hw2_dcsuFNmUAebw7iKxCO1MDB_qASgeg/viewform";
+
+(function () {
+  const box = document.getElementById("formBox");
+  if (!FORM_URL.startsWith("https://")) { box.style.display = "none"; return; }
+  const f = document.createElement("iframe");
+  f.src = FORM_URL + (FORM_URL.includes("?") ? "&" : "?") + "embedded=true";
+  f.title = "Join the Pod waitlist"; f.loading = "lazy";
+  box.appendChild(f);
+})();
+
+// Things slide in as you scroll.
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.15 });
+document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+
+// Pod's orb: soft glowing blobs that breathe and slowly change color.
+(function () {
+  const canvas = document.getElementById("orb"), ctx = canvas.getContext("2d");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PALS = [
+    [[139, 92, 246], [91, 33, 182], [167, 139, 250], [245, 237, 255]],   // purple
+    [[236, 72, 153], [157, 23, 77], [249, 168, 212], [255, 240, 246]],   // pink
+    [[56, 189, 248], [3, 105, 161], [125, 211, 252], [240, 249, 255]],   // blue
+    [[217, 70, 239], [134, 25, 143], [240, 171, 252], [253, 244, 255]],  // fuchsia
+  ];
+  let pal = JSON.parse(JSON.stringify(PALS[0])), goal = 0, last = 0;
+  function size() { const r = canvas.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); canvas.width = r.width * d; canvas.height = r.height * d; }
+  new ResizeObserver(size).observe(canvas);
+  const c = (k, a) => `rgba(${pal[k][0] | 0},${pal[k][1] | 0},${pal[k][2] | 0},${a})`;
+  function blob(cx, cy, R, wob, t, k, ph, fill) {
+    ctx.beginPath();
+    for (let i = 0; i <= 96; i++) {
+      const a = i / 96 * Math.PI * 2, w = Math.sin(a * k + t + ph) * .6 + Math.sin(a * (k + 2) - t * 1.3 + ph) * .4;
+      const r = R * (1 + wob * w), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+  }
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    const t = calm ? 0 : ms / 1000, W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2;
+    if (!calm && ms - last > 4000) { last = ms; goal = (goal + 1) % PALS.length; }
+    PALS[goal].forEach((col, k) => { for (let i = 0; i < 3; i++) pal[k][i] += (col[i] - pal[k][i]) * .02; });
+    const lvl = .12 + .08 * Math.sin(t * 1.4), R = Math.min(W, H) * .24 * (1 + lvl * .2);
+    ctx.clearRect(0, 0, W, H);
+    const halo = ctx.createRadialGradient(cx, cy, R * .4, cx, cy, R * 2);
+    halo.addColorStop(0, c(0, .45)); halo.addColorStop(1, c(0, 0)); ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter";
+    const g1 = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.25); g1.addColorStop(0, c(1, .9)); g1.addColorStop(1, c(1, .2));
+    blob(cx, cy, R * 1.12, .05 + lvl * .12, t * .6, 3, 0, g1);
+    const g2 = ctx.createRadialGradient(cx - R * .2, cy - R * .25, 0, cx, cy, R); g2.addColorStop(0, c(2, .85)); g2.addColorStop(1, c(1, .35));
+    blob(cx, cy, R * .9, .06 + lvl * .15, -t * .8, 4, 2, g2);
+    const g3 = ctx.createRadialGradient(cx - R * .15, cy - R * .2, 0, cx, cy, R * .6); g3.addColorStop(0, c(3, .95)); g3.addColorStop(1, c(2, .15));
+    blob(cx, cy, R * .55, .05 + lvl * .2, t, 5, 4, g3);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
