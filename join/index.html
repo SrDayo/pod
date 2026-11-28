@@ -48,8 +48,21 @@
           border-radius:20px; padding:30px 22px; }
   .join h2 { margin-top:0; }
   .join p { color:var(--dim); }
-  .form { margin-top:18px; border-radius:12px; overflow:hidden; background:#fff; }
-  .form iframe { width:100%; height:560px; border:0; display:block; }
+  .signup { margin:20px auto 0; max-width:440px; text-align:left; display:flex; flex-direction:column; gap:12px; }
+  .signup label { font-size:14px; font-weight:600; }
+  .signup label small { font-weight:400; color:var(--dim); }
+  .signup input, .signup textarea { width:100%; margin-top:6px; padding:12px 14px; border-radius:12px; border:1px solid var(--line);
+    background:#0e0919; color:var(--text); font:inherit; font-size:16px; transition:border-color .2s, box-shadow .2s; }
+  .signup textarea { resize:vertical; min-height:80px; }
+  .signup input:focus, .signup textarea:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(139,92,246,.25); }
+  .signup .cta { border:0; cursor:pointer; text-align:center; margin-top:4px; font-family:inherit; }
+  .signup .cta:disabled { opacity:.6; cursor:default; }
+  .err { color:#fca5a5; font-size:14px; min-height:1em; }
+  .thanks { display:none; padding:24px 10px 6px; }
+  .thanks .big { font-size:44px; }
+  .thanks b { display:block; font-size:22px; margin:6px 0; }
+  .sent .signup { display:none; } .sent .thanks { display:block; animation:pop .5s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { opacity:0; transform:scale(.9); } }
   footer { text-align:center; color:var(--dim); font-size:13px; margin-top:50px; }
   footer a { color:var(--dim); }
 
@@ -99,7 +112,13 @@
   <section class="join reveal" id="join">
     <h2>Get early access</h2>
     <p>Pod is in early testing on Windows PCs. Join the waitlist and you'll be one of the first to try it.</p>
-    <div class="form" id="formBox"></div>
+    <form class="signup" id="signup" novalidate>
+      <label>Your email<input type="email" id="email" autocomplete="email" placeholder="you@example.com" required></label>
+      <label>What would you use Pod for? <small>(optional)</small><textarea id="use" placeholder="Like: keeping up with email, reminders, running my PC by voice..."></textarea></label>
+      <div class="err" id="err" role="alert"></div>
+      <button class="cta" type="submit" id="send">Join the waitlist</button>
+    </form>
+    <div class="thanks"><div class="big">🎉</div><b>You're on the list!</b><p>We'll email you when Pod is ready for you.</p></div>
     <p class="small" id="formNote">We only use your email to tell you about Pod. No spam, and you can ask us to remove it any time.</p>
   </section>
 
@@ -107,17 +126,26 @@
 </main>
 
 <script>
-// The Google Form for the waitlist: paste its link here (Send > link). The page embeds it.
-const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfw9-Mq0LrjGAy45Hw2_dcsuFNmUAebw7iKxCO1MDB_qASgeg/viewform";
+// Sign-ups go to the "Pod Waitlist" Google Form (its Responses tab), sent from this page's own boxes.
+const FORM_POST = "https://docs.google.com/forms/d/e/1FAIpQLSfw9-Mq0LrjGAy45Hw2_dcsuFNmUAebw7iKxCO1MDB_qASgeg/formResponse";
+const FIELD_EMAIL = "entry.798098427", FIELD_USE = "entry.437999338";
 
-(function () {
-  const box = document.getElementById("formBox");
-  if (!FORM_URL.startsWith("https://")) { box.style.display = "none"; return; }
-  const f = document.createElement("iframe");
-  f.src = FORM_URL + (FORM_URL.includes("?") ? "&" : "?") + "embedded=true";
-  f.title = "Join the Pod waitlist"; f.loading = "lazy";
-  box.appendChild(f);
-})();
+document.getElementById("signup").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = document.getElementById("email").value.trim(), use = document.getElementById("use").value.trim();
+  const err = document.getElementById("err"), btn = document.getElementById("send");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = "Please type a real email address."; return; }
+  err.textContent = ""; btn.disabled = true; btn.textContent = "Joining...";
+  const body = new URLSearchParams({ [FIELD_EMAIL]: email, [FIELD_USE]: use });
+  try {
+    // Google doesn't let pages read its answer, so "sent" is as much as we can know.
+    await fetch(FORM_POST, { method: "POST", mode: "no-cors", body });
+    document.getElementById("join").classList.add("sent");
+  } catch (x) {
+    err.textContent = "That didn't go through. Check your internet and try again.";
+    btn.disabled = false; btn.textContent = "Join the waitlist";
+  }
+});
 
 // Things slide in as you scroll.
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.15 });
