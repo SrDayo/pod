@@ -20,12 +20,14 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /** The full Pod screen: the orb, Pod's last message, and a small settings panel. */
 public class MainActivity extends Activity {
     static volatile boolean visible = false;
 
     private OrbView orb;
+    private Popup testPopup;
     private TextView title, text, when, info;
     private LinearLayout panel;
     private final Handler handler = new Handler();
@@ -111,8 +113,12 @@ public class MainActivity extends Activity {
         }));
         panel.addView(button("Show test message", new View.OnClickListener() {
             @Override public void onClick(View v) {
+                panel.setVisibility(View.GONE);
                 PodService.lastTitle = "Hey, it's Pod"; PodService.lastText = "This is how my messages will look.";
                 PodService.lastAt = System.currentTimeMillis(); refresh(); orb.pulse();
+                if (testPopup == null) testPopup = new Popup(getApplicationContext());
+                if (!testPopup.show(PodService.lastTitle, PodService.lastText))
+                    Toast.makeText(MainActivity.this, "Pop-ups aren't allowed yet. Tap the gear, then 'Allow pop-ups over other apps'.", Toast.LENGTH_LONG).show();
             }
         }));
         panel.addView(button("Close", new View.OnClickListener() {
