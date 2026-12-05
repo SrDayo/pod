@@ -1,7 +1,6 @@
 package com.pod.truck;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
@@ -25,6 +24,9 @@ import java.net.Socket;
 import java.nio.charset.Charset;
 
 /**
+ * To be moved into the Pod phone app: whenever the app gets a message from Pod,
+ * it calls send(title, text, key) to show it on the truck's head unit.
+ *
  * A private Wi-Fi connection from this phone to the head unit's hotspot.
  * Only this app uses it: the rest of the phone stays on mobile data,
  * so Maps, music and the web keep working.
@@ -45,7 +47,12 @@ final class TruckLink {
     private volatile String state = "Not connected";
     private final Runnable idleRelease = new Runnable() { @Override public void run() { release("Disconnected (idle)"); } };
 
-    TruckLink(Context ctx) {
+    private final String ssid, pass;
+
+    /** ssid and pass: the head unit's Wi-Fi hotspot name and password. */
+    TruckLink(Context ctx, String ssid, String pass) {
+        this.ssid = ssid == null ? "" : ssid;
+        this.pass = pass == null ? "" : pass;
         this.ctx = ctx.getApplicationContext();
         this.cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
         HandlerThread t = new HandlerThread("truck-link");
@@ -56,8 +63,6 @@ final class TruckLink {
     String state() { return state; }
 
     private void request(int timeoutMs) {
-        SharedPreferences p = LinkService.prefs(ctx);
-        String ssid = p.getString("ssid", ""), pass = p.getString("pass", "");
         if (ssid.length() == 0) { state = "Truck Wi-Fi not set up"; return; }
         WifiNetworkSpecifier.Builder spec = new WifiNetworkSpecifier.Builder().setSsid(ssid);
         if (pass.length() > 0) spec.setWpa2Passphrase(pass);
