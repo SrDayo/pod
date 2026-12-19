@@ -6,9 +6,12 @@ Pod's orb and messages on the truck's head unit.
 Pod (PC) ──Tailscale──▶ Pod phone app ──truck Wi-Fi──▶ Pod (head unit)
 ```
 
-- **`headunit/`**: the **Pod** app for the head unit. It shows the orb full screen,
-  pops Pod's messages up over anything (including Android Auto), and starts by itself
-  when the unit turns on. It's built for very slow units (AC8227L): plain Android drawing,
+- **`headunit/`**: the **Pod** app for the head unit. It shows the orb, a big clock and
+  your GPS speed (tap to switch mph / km/h), Pod's latest message, and big buttons for
+  Android Auto, Maps, Music and Radio (hold one to pick its app), plus "All apps".
+  Pod reads messages out loud and pops them up over anything (including Android Auto).
+  Swipe up for earlier messages. It starts by itself when the unit turns on, and can be
+  set as the home screen. It's built for very slow units (AC8227L): plain Android drawing,
   about 30 frames a second, and only old Android features.
 - **`for-pod-app/TruckLink.java`**: the truck connection, to be added to the existing Pod
   phone app. It connects privately to the head unit's own hotspot (the rest of the phone
@@ -49,6 +52,12 @@ String err = truck.send("New email", "From Mom: call me", key);   // null means 
 
 Call `send` off the main thread (it can wait about 30 s for the truck's Wi-Fi). Android asks
 you to approve the truck the first time; after that it connects by itself.
+
+## Testing
+
+`gradle :headunit:testReleaseUnitTest` opens the screen on a simulated 768x1024 head unit
+and saves screenshots to `headunit/build/screens/`. It needs Maven Central's download
+mirror (gcp.mirrors.maven.org) to be reachable.
 
 ## Building
 

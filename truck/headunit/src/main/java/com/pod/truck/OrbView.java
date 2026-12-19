@@ -85,9 +85,11 @@ public class OrbView extends View {
         float R = Math.min(w, h) * .24f * (1 + lvl * .2f);
         if (R <= 1) { schedule(); return; }
 
-        halo.setShader(new RadialGradient(cx, cy, R * 2,
-            new int[]{c(0, .45f), c(0, .45f), c(0, 0)}, new float[]{0f, .2f, 1f}, Shader.TileMode.CLAMP));
-        cv.drawCircle(cx, cy, R * 2, halo);
+        // Keep the glow inside the view so it never shows a hard edge.
+        float haloR = Math.min(R * 2, Math.min(w, h) / 2f);
+        halo.setShader(new RadialGradient(cx, cy, haloR,
+            new int[]{c(0, .45f), c(0, .45f), c(0, 0)}, new float[]{0f, Math.min(.5f, R * .4f / haloR), 1f}, Shader.TileMode.CLAMP));
+        cv.drawCircle(cx, cy, haloR, halo);
 
         blob(cv, cx, cy, R * 1.12f, .05f + lvl * .12f, t * .6f, 3, 0,
             new RadialGradient(cx, cy, R * 1.25f, c(1, .9f), c(1, .2f), Shader.TileMode.CLAMP));

@@ -33,6 +33,9 @@ public class PodService extends Service {
         super.onCreate();
         main = new Handler(Looper.getMainLooper());
         popup = new Popup(this);
+        Speaker.get(this);   // start the voice early so the first message isn't delayed
+        History.Item last = History.latest(this);
+        if (last != null && lastAt == 0) { lastTitle = last.title; lastText = last.text; lastAt = last.at; }
         try { startForeground(1, Compat.notification(this, "Waiting for Pod")); } catch (Throwable ignored) { }
         listen();
     }
@@ -79,6 +82,8 @@ public class PodService extends Service {
 
     private void show(String title, String text) {
         lastTitle = title; lastText = text; lastAt = System.currentTimeMillis();
+        History.add(this, title, text, lastAt);
+        Speaker.get(this).say(title, text);
         if (MainActivity.visible) {
             sendBroadcast(new Intent(ACTION_MESSAGE).setPackage(getPackageName()));
             return;
