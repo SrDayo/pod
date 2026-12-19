@@ -44,9 +44,9 @@ final class Speaker implements TextToSpeech.OnInitListener {
             if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.getDefault());
             tts.setSpeechRate(1.0f);
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override public void onStart(String id) { }
-                @Override public void onDone(String id) { release(); }
-                @Override public void onError(String id) { release(); }
+                @Override public void onStart(String id) { OrbView.state = "speak"; }
+                @Override public void onDone(String id) { OrbView.state = "idle"; release(); }
+                @Override public void onError(String id) { OrbView.state = "idle"; release(); }
             });
         } catch (Throwable ignored) { }
         ready = 1;

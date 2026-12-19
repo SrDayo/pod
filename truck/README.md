@@ -6,11 +6,13 @@ Pod's orb and messages on the truck's head unit.
 Pod (PC) ──Tailscale──▶ Pod phone app ──truck Wi-Fi──▶ Pod (head unit)
 ```
 
-- **`headunit/`**: the **Pod** app for the head unit. It shows the orb, a big clock and
+- **`headunit/`**: the **Pod** app for the head unit. It shows Pod's full orb (rings, sound
+  lines, sparks and outer arcs, ported from Pod's own app) on Pod's starry background, a big clock and
   your GPS speed (tap to switch mph / km/h), Pod's latest message, and big buttons for
   Android Auto, Maps, Music and Radio (hold one to pick its app), plus "All apps".
   Pod reads messages out loud and pops them up over anything (including Android Auto).
-  Swipe up for earlier messages. It starts by itself when the unit turns on, and can be
+  Swipe up for earlier messages. The buttons fade out after 8 seconds; tap anywhere to
+  bring them back (turn this off in settings). It starts by itself when the unit turns on, and can be
   set as the home screen. It's built for very slow units (AC8227L): plain Android drawing,
   about 30 frames a second, and only old Android features.
 - **`for-pod-app/TruckLink.java`**: the truck connection, to be added to the existing Pod
@@ -34,8 +36,11 @@ POST /notify
 X-Pod-Token: <key, at least 8 characters>
 Content-Type: application/json
 
-{"title": "New email", "text": "From Mom: call me when you can"}
+{"title": "New email", "text": "From Mom: call me when you can", "mood": "happy"}
 ```
+
+`mood` is optional (chill, happy, hyped, proud, curious, playful, sarcastic, annoyed,
+serious, gentle, calm, sleepy) and colors the orb and background like Pod's app.
 
 The first key it receives is remembered, and after that it only accepts that key.
 **Forget paired phone** in its settings resets it. `GET /ping` answers `{"ok":true}`.

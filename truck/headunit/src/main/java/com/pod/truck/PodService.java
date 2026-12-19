@@ -73,6 +73,7 @@ public class PodService extends Service {
             JSONObject j = new JSONObject(r.body);
             title = j.optString("title", "Pod");
             text = j.optString("text", "");
+            OrbView.setMood(j.optString("mood", null));   // optional: Pod's mood colors
         } catch (Exception e) {
             return new MiniHttp.Response(400, "{\"error\":\"bad message\"}");
         }
@@ -83,6 +84,7 @@ public class PodService extends Service {
     private void show(String title, String text) {
         lastTitle = title; lastText = text; lastAt = System.currentTimeMillis();
         History.add(this, title, text, lastAt);
+        OrbView.burstAt = android.os.SystemClock.uptimeMillis();
         Speaker.get(this).say(title, text);
         if (MainActivity.visible) {
             sendBroadcast(new Intent(ACTION_MESSAGE).setPackage(getPackageName()));

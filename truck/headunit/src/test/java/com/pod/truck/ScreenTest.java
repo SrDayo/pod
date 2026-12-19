@@ -48,7 +48,7 @@ public class ScreenTest {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a = c.get();
         View root = a.getWindow().getDecorView().getRootView();
-        shadowOf(Looper.getMainLooper()).idle();
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));   // let the orb grow in
         shot(root, "1-home");
 
         // The message area opens the history list.
@@ -66,6 +66,10 @@ public class ScreenTest {
         click(root, "Show test message");
         shadowOf(Looper.getMainLooper()).idle();
         shot(root, "4-test-message");
+
+        // Left alone, the buttons fade away.
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(10));
+        shot(root, "5-buttons-hidden");
 
         c.pause().stop().destroy();
     }

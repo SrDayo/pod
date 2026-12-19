@@ -51,6 +51,12 @@ public class MainActivity extends Activity {
     private static final int DIM = 0xFF8F82AD, SOFT = 0xFFD8CCF5, BG = 0xFF0B0714;
 
     private OrbView orb;
+    private SkyView sky;
+    private View controls;
+    private boolean controlsHidden = false, swallowing = false;
+    private TextView hideToggle;
+    private static final long HIDE_AFTER_MS = 8000;
+    private final Runnable hideControls = new Runnable() { @Override public void run() { setControlsHidden(true); } };
     private Popup testPopup;
     private TextView clock, date, speed, units, title, text, when, hint, info, speakToggle;
     private final Button[] slotButtons = new Button[AppSlots.NAMES.length];
@@ -110,7 +116,7 @@ public class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        b.setBackgroundDrawable(box(0xFF1E1533, 14));
+        b.setBackgroundDrawable(box(0x8C2A1D4A, 14));
         b.setOnClickListener(l);
         b.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(heightDp)));
         return b;
@@ -127,7 +133,9 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         Compat.startService(this);
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(BG);
+        root.setBackgroundColor(0xFF07060D);
+        sky = new SkyView(this);
+        root.addView(sky, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -135,11 +143,12 @@ public class MainActivity extends Activity {
         col.addView(topBar());
 
         orb = new OrbView(this);
-        orb.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { orb.pulse(); } });
+        orb.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { orb.wiggle(); } });
         col.addView(orb, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         col.addView(messageBlock());
-        col.addView(appButtons());
+        controls = appButtons();
+        col.addView(controls);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
         history = historyPanel();
@@ -251,7 +260,7 @@ public class MainActivity extends Activity {
             }
         });
         all.setTextColor(SOFT);
-        all.setBackgroundDrawable(box(0xFF150E24, 14));
+        all.setBackgroundDrawable(box(0x66150E24, 14));
         all.setLayoutParams(margins(new LinearLayout.LayoutParams(-1, dp(50)), 0, 5, 0, 0));
         grid.addView(all);
         return grid;
@@ -260,7 +269,7 @@ public class MainActivity extends Activity {
     private View historyPanel() {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
-        p.setBackgroundColor(0xF70B0714);
+        p.setBackgroundColor(0xF207060D);
         p.setPadding(dp(20), dp(18), dp(20), dp(18));
         p.setClickable(true);   // don't let taps fall through to the buttons underneath
 
@@ -311,6 +320,11 @@ public class MainActivity extends Activity {
         Button speak = button("", 52, toggleSpeak);
         speakToggle = speak;
         p.addView(spaced(speak));
+        Button hide = button("", 52, new View.OnClickListener() {
+            @Override public void onClick(View v) { prefs().edit().putBoolean("autohide", !autoHide()).apply(); refreshInfo(); poke(); }
+        });
+        hideToggle = hide;
+        p.addView(spaced(hide));
         p.addView(spaced(button("Show test message", 52, new View.OnClickListener() {
             @Override public void onClick(View v) { testMessage(); }
         })));
@@ -344,6 +358,7 @@ public class MainActivity extends Activity {
         String c = DateFormat.getTimeFormat(this).format(now);
         if (!c.equals(shownClock)) {
             shownClock = c;
+            sky.refresh();
             clock.setText(c);
             date.setText(DateFormat.format("EEEE, MMM d", now));
             refreshMessage();   // keeps "5 minutes ago" current
@@ -380,7 +395,7 @@ public class MainActivity extends Activity {
             text.setVisibility(PodService.lastText.length() == 0 ? View.GONE : View.VISIBLE);
             when.setText(ago(PodService.lastAt));
         }
-        hint.setVisibility(History.all(this).size() > 1 ? View.VISIBLE : View.GONE);
+        hint.setVisibility(History.all(this).size() <= 1 ? View.GONE : controlsHidden ? View.INVISIBLE : View.VISIBLE);
     }
 
     private void refreshInfo() {
@@ -396,6 +411,7 @@ public class MainActivity extends Activity {
         s.append("\nTip: hold an app button to change which app it opens.");
         info.setText(s);
         speakToggle.setText("Read messages out loud: " + (Speaker.enabled(this) ? "ON" : "OFF"));
+        hideToggle.setText("Hide buttons when not in use: " + (autoHide() ? "ON" : "OFF"));
     }
 
     private void refreshSlots() {
@@ -445,7 +461,7 @@ public class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.VERTICAL);
             row.setPadding(dp(14), dp(12), dp(14), dp(12));
-            row.setBackgroundDrawable(box(0xFF150E24, 14));
+            row.setBackgroundDrawable(box(0x80211640, 14));
             TextView w = label(13, DIM, false);
             w.setText(DateFormat.getTimeFormat(this).format(new Date(it.at)) + "  ·  " + ago(it.at));
             TextView t = label(20, Color.WHITE, true);
@@ -464,7 +480,7 @@ public class MainActivity extends Activity {
         History.add(this, t, x, PodService.lastAt);
         Speaker.get(this).say(t, x);
         refreshMessage();
-        orb.pulse();
+        OrbView.burstAt = SystemClock.uptimeMillis();
         if (testPopup == null) testPopup = new Popup(getApplicationContext());
         if (!testPopup.show(t, x))
             Toast.makeText(this, "Pop-ups aren't allowed yet. Tap the gear, then 'Allow pop-ups over other apps'.", Toast.LENGTH_LONG).show();
@@ -507,7 +523,50 @@ public class MainActivity extends Activity {
 
     // ---- lifecycle ----------------------------------------------------------------------
 
+    // ---- hiding the buttons -------------------------------------------------------------
+
+    private boolean autoHide() { return prefs().getBoolean("autohide", true); }
+
+    private boolean panelOpen() {
+        return settings.getVisibility() == View.VISIBLE || history.getVisibility() == View.VISIBLE;
+    }
+
+    /** Someone touched the screen: show the buttons and start the hide timer again. */
+    private void poke() {
+        handler.removeCallbacks(hideControls);
+        if (controlsHidden) setControlsHidden(false);
+        if (autoHide()) handler.postDelayed(hideControls, HIDE_AFTER_MS);
+    }
+
+    private void setControlsHidden(boolean hide) {
+        if (hide && (panelOpen() || !autoHide())) { handler.postDelayed(hideControls, HIDE_AFTER_MS); return; }
+        controlsHidden = hide;
+        final View[] views = {controls, hint};
+        for (final View v : views) {
+            if (v == hint && History.all(this).size() <= 1) continue;
+            v.animate().cancel();
+            if (hide) {
+                v.animate().alpha(0f).setDuration(600).withEndAction(new Runnable() {
+                    @Override public void run() { if (controlsHidden) v.setVisibility(View.INVISIBLE); }
+                });
+            } else {
+                v.setVisibility(View.VISIBLE);
+                v.animate().alpha(1f).setDuration(200);
+            }
+        }
+    }
+
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            // While the buttons are hidden, the first touch only brings them back.
+            swallowing = controlsHidden && !panelOpen();
+            poke();
+        }
+        if (swallowing) {
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) swallowing = false;
+            return true;
+        }
         if (gestures != null && gestures.onTouchEvent(e)) {
             e.setAction(MotionEvent.ACTION_CANCEL);   // the swipe was ours: don't also press a button
         }
@@ -530,12 +589,15 @@ public class MainActivity extends Activity {
         refreshMessage();
         showSpeed();
         startGps();
+        controlsHidden = true;   // so poke() brings everything fully back
+        poke();
     }
 
     @Override protected void onPause() {
         visible = false;
         try { unregisterReceiver(onMessage); } catch (Throwable ignored) { }
         handler.removeCallbacks(tick);
+        handler.removeCallbacks(hideControls);
         try { location.removeUpdates(gps); } catch (Throwable ignored) { }
         super.onPause();
     }

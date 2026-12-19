@@ -49,7 +49,7 @@ final class Popup {
         bg.setStroke(dp(1), 0xFF4B3880);
         card.setBackgroundDrawable(bg);
 
-        orb = new OrbView(ctx);
+        orb = new OrbView(ctx, false);
         orb.setFps(20);
         card.addView(orb, new LinearLayout.LayoutParams(dp(84), dp(84)));
 
