@@ -50,6 +50,8 @@ public class OrbView extends View {
         m("calm",      new int[]{56, 189, 248}, new int[]{3, 105, 161}, new int[]{12, 74, 110}, new int[]{125, 211, 252}, new int[]{2, 132, 199}, new int[]{240, 249, 255}, new int[]{186, 230, 253});
         m("sleepy",    new int[]{99, 102, 241}, new int[]{55, 48, 163}, new int[]{30, 27, 75}, new int[]{165, 180, 252}, new int[]{79, 70, 229}, new int[]{224, 231, 255}, new int[]{165, 180, 252});
     }
+    /** While music plays the orb heads to the next of these every second big beat, like Pod's app. */
+    private static final String[] MUSIC_COLORS = {"chill", "playful", "happy", "hyped", "proud", "curious", "calm", "serious"};
     private static final int HALO = 0, O1 = 1, O2 = 2, M1 = 3, M2 = 4, I1 = 5, I2 = 6;
 
     static int[][] palette(String name) { int[][] p = MOODS.get(name); return p == null ? MOODS.get("chill") : p; }
@@ -75,6 +77,7 @@ public class OrbView extends View {
     private static final float[][] RINGS = {   // radius, tiltX, tiltY, speed, dots
         {1.75f, 1.15f, 0f, .55f, 110}, {2.05f, 1.35f, .9f, -.4f, 130}, {2.3f, .55f, -.7f, .3f, 150}};
     private static final int[][] RING_COLORS = {{196, 181, 253}, {139, 92, 246}, {240, 171, 252}};
+    private static final int[] RING_TONES = {6, 0, 3};   // with music the rings take the orb's colors: i2, halo, m1
     private static final int SPARKS = 46, BARS = 90, DEPTHS = 3, ALPHAS = 4;
 
     private final boolean rings;
@@ -94,6 +97,9 @@ public class OrbView extends View {
 
     private final long start = SystemClock.uptimeMillis();
     private long last = 0, bornAt = 0, seenBurst = 0, glanceAt = 0, energyAt = 0;
+    private int lastBeat = -1, musicColor = 0;
+    private long beatAt = 0, colorAt = 0;
+    private float ringMix = 0, kick = 0;
     private float level = 0, spin = 0, burst = 0, wig = 0, lookX = 0, lookY = 0, glanceX = 0, glanceY = 0, energy = 1, ga = 1;
     private int frameMs = 33;
     private boolean running = false;
@@ -158,23 +164,40 @@ public class OrbView extends View {
         if (now - energyAt > 60000) { energy = energyNow(); energyAt = now; }
         if (bornAt == 0) bornAt = now;
         boolean speaking = "speak".equals(state);
+        // music: move with it and bump on each big beat (Pod's app does the same)
+        MusicBeat mb = MusicBeat.get(getContext());
+        mb.poll();
+        boolean dancing = !speaking && (mb.on || MediaWatcher.playing);
+        if (mb.beat != lastBeat) {
+            if (lastBeat >= 0 && mb.on) {
+                beatAt = now;
+                if (mb.beat % 2 == 0) { musicColor++; colorAt = now; }
+            }
+            lastBeat = mb.beat;
+        }
+        if (dancing && !mb.on && now - colorAt > 4000) { musicColor++; colorAt = now; }   // can't hear the beat: drift anyway
+        kick = dancing ? (float) Math.exp(-(now - beatAt) / 140.0) : 0;
+        float musicLevel = mb.on ? (float) mb.level : .3f + .1f * (float) Math.sin(t * 3);
 
         // how lively: talking moves with the voice; resting breathes by the time of day
         float target, speed;
         if (speaking) {
             float voice = .35f + .25f * (float) Math.sin(t * 9);
             target = .25f + voice * .9f; speed = 2.2f;
+        } else if (dancing) {
+            target = .1f + musicLevel * .4f; speed = .8f + musicLevel;
         } else {
             float e = energy;
             target = (.08f + .04f * (float) Math.sin(t * 1.2 * e)) * (.6f + .4f * e) + Math.max(0, e - 1) * .12f;
             speed = .5f * e;
         }
         float yawnT = (t % 40) / 3;
-        float yawn = !speaking && energy < .65f && yawnT < 1 ? (float) Math.sin(yawnT * Math.PI) * (.65f - energy) / .15f : 0;
+        float yawn = !speaking && !dancing && energy < .65f && yawnT < 1 ? (float) Math.sin(yawnT * Math.PI) * (.65f - energy) / .15f : 0;
         level += (target - level) * ease(.12f, dt);
         spin += speed * .016f * dt * 60;
-        int[][] goal = palette(mood);
-        float drift = ease(.035f, dt);
+        int[][] goal = palette(dancing ? MUSIC_COLORS[musicColor % MUSIC_COLORS.length] : mood);
+        float drift = ease(dancing ? .05f : .035f, dt);
+        ringMix += ((dancing ? 1 : 0) - ringMix) * ease(.03f, dt);
         for (int k = 0; k < 7; k++) for (int i = 0; i < 3; i++) pal[k][i] += (goal[k][i] - pal[k][i]) * drift;
         float grow = Math.min(1, (now - bornAt) / 1400f), easeIn = 1 - (float) Math.pow(1 - grow, 3);
         if (burstAt > seenBurst) { seenBurst = burstAt; burst = 1; }
@@ -190,17 +213,17 @@ public class OrbView extends View {
         lookX += (glanceX - lookX) * ease(.08f, dt);
         lookY += (glanceY - lookY) * ease(.08f, dt);
         float bounce = wig * (float) Math.sin(t * 22) * .05f;
-        float rest = speaking ? 1 : .55f + .45f * Math.min(1, energy);   // dimmer late at night
+        float rest = speaking || dancing ? 1 : .55f + .45f * Math.min(1, energy);   // dimmer late at night
         ga = easeIn;
 
         float base = Math.min(W, H) * (rings ? .16f : .3f);
         float R = base * (1 + level * .18f) * (.55f + .45f * easeIn + (float) Math.sin(grow * Math.PI) * .12f)
-            * (1 + burst * .22f + bounce + yawn * .08f);
+            * (1 + burst * .22f + kick * .12f + bounce + yawn * .08f);
 
         // soft halo
-        float haloR = Math.min(R * 1.7f * (1 + burst * .5f), Math.min(W, H) / 2f);
+        float haloR = Math.min(R * 1.7f * (1 + burst * .5f + kick * .15f), Math.min(W, H) / 2f);
         normal.setShader(new RadialGradient(cx, cy, haloR,
-            new int[]{c(HALO, 0), c(HALO, (.35f + level * .3f + burst * .4f + (float) Math.sin(grow * Math.PI) * .35f) * rest), c(HALO, 0)},
+            new int[]{c(HALO, 0), c(HALO, (.35f + level * .3f + burst * .4f + kick * .3f + (float) Math.sin(grow * Math.PI) * .35f) * rest), c(HALO, 0)},
             new float[]{0, Math.min(.9f, R * .4f / haloR), 1}, Shader.TileMode.CLAMP));
         cv.drawCircle(cx, cy, haloR, normal);
         normal.setShader(null);
@@ -261,7 +284,10 @@ public class OrbView extends View {
     private void drawDots(Canvas cv, boolean front, float base) {
         Paint paint = front ? dotsAdd : dots;
         for (int gi = 0; gi < 3; gi++) {
-            int[] col = RING_COLORS[gi];
+            int[] own = RING_COLORS[gi];
+            float[] tone = pal[RING_TONES[gi]];
+            int[] col = {(int) (own[0] + (tone[0] - own[0]) * ringMix), (int) (own[1] + (tone[1] - own[1]) * ringMix),
+                (int) (own[2] + (tone[2] - own[2]) * ringMix)};
             for (int d = 0; d < DEPTHS; d++) {
                 float depth = (d + .5f) / DEPTHS;
                 paint.setStrokeWidth(Math.max(1, base * .02f * (.6f + depth * .9f)));
@@ -283,8 +309,8 @@ public class OrbView extends View {
         for (int i = 0; i < BARS; i++) {
             double a = (double) i / BARS * Math.PI * 2 - Math.PI / 2;
             float wave = .5f + .5f * (float) (Math.sin(i * .9 + t * 6) * Math.sin(i * .37 - t * 3.1));
-            float len = R * (.04f + level * .55f * wave);
-            float alpha = .18f + level * .6f * wave;
+            float len = R * (.04f + level * .55f * wave + kick * .3f * wave);
+            float alpha = .18f + level * .6f * wave + kick * .3f;
             int b = Math.max(0, Math.min(ALPHAS - 1, (int) (Math.min(1, alpha) * ALPHAS)));
             float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
             float[] arr = barBuckets[b];
@@ -330,11 +356,16 @@ public class OrbView extends View {
     private void schedule() { if (running) postInvalidateDelayed(frameMs); }
 
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); running = true; last = 0; if (bornAt == 0) bornAt = SystemClock.uptimeMillis(); invalidate(); }
-    @Override protected void onDetachedFromWindow() { running = false; super.onDetachedFromWindow(); }
+    @Override protected void onDetachedFromWindow() {
+        running = false;
+        if (rings) MusicBeat.get(getContext()).stop();   // off screen: stop listening to the music
+        super.onDetachedFromWindow();
+    }
     @Override protected void onWindowVisibilityChanged(int v) {
         super.onWindowVisibilityChanged(v);
         boolean was = running;
         running = v == VISIBLE && getWindowToken() != null;
         if (running && !was) { last = 0; invalidate(); }
+        if (!running && was && rings) MusicBeat.get(getContext()).stop();
     }
 }

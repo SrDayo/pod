@@ -54,7 +54,8 @@ public class MainActivity extends Activity {
     private SkyView sky;
     private View controls;
     private boolean controlsHidden = false, swallowing = false;
-    private TextView hideToggle;
+    private TextView hideToggle, autoBtToggle, song, playPause;
+    private View songRow;
     private static final long HIDE_AFTER_MS = 8000;
     private final Runnable hideControls = new Runnable() { @Override public void run() { setControlsHidden(true); } };
     private Popup testPopup;
@@ -146,6 +147,7 @@ public class MainActivity extends Activity {
         orb.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { orb.wiggle(); } });
         col.addView(orb, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
+        col.addView(songRow());
         col.addView(messageBlock());
         controls = appButtons();
         col.addView(controls);
@@ -212,6 +214,47 @@ public class MainActivity extends Activity {
         });
         bar.addView(gear);
         return bar;
+    }
+
+    /** What's playing, with previous / play-pause / next. Tap the song to open Bluetooth music. */
+    private View songRow() {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(14), dp(6), dp(6), dp(6));
+        r.setBackgroundDrawable(box(0x59211640, 16));
+        song = label(18, SOFT, false);
+        song.setSingleLine(true);
+        song.setEllipsize(TextUtils.TruncateAt.END);
+        song.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { BtMusic.open(MainActivity.this); } });
+        r.addView(song, new LinearLayout.LayoutParams(0, -2, 1));
+        String[] icons = {"\u25C0\u25C0", "\u25B6", "\u25B6\u25B6"};
+        final int[] keys = {android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            android.view.KeyEvent.KEYCODE_MEDIA_NEXT};
+        for (int i = 0; i < 3; i++) {
+            final int k = keys[i];
+            TextView b = label(26, Color.WHITE, false);
+            b.setText(icons[i]);
+            b.setGravity(Gravity.CENTER);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { MediaWatcher.control(MainActivity.this, k); }
+            });
+            if (i == 1) playPause = b;
+            r.addView(b, new LinearLayout.LayoutParams(dp(58), dp(52)));
+        }
+        songRow = r;
+        r.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lp = margins(new LinearLayout.LayoutParams(-1, -2), 0, 0, 0, 6);
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    private void refreshSong() {
+        String t = MediaWatcher.title;
+        if (t == null || t.length() == 0) { songRow.setVisibility(View.GONE); return; }
+        songRow.setVisibility(View.VISIBLE);
+        String a = MediaWatcher.artist;
+        song.setText("\u266A  " + t + (a == null || a.length() == 0 ? "" : "  \u00B7  " + a));
+        playPause.setText(MediaWatcher.playing ? "\u275A\u275A" : "\u25B6");
     }
 
     private View messageBlock() {
@@ -325,6 +368,21 @@ public class MainActivity extends Activity {
         });
         hideToggle = hide;
         p.addView(spaced(hide));
+        Button autoBt = button("", 52, new View.OnClickListener() {
+            @Override public void onClick(View v) { prefs().edit().putBoolean("autobt", !BtMusic.autoOn(MainActivity.this)).apply(); refreshInfo(); }
+        });
+        autoBtToggle = autoBt;
+        p.addView(spaced(autoBt));
+        p.addView(spaced(button("Open Bluetooth music now", 52, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                settings.setVisibility(View.GONE);
+                if (!BtMusic.open(MainActivity.this))
+                    Toast.makeText(MainActivity.this, "Couldn't find the Bluetooth music app. Hold the Music button to pick it.", Toast.LENGTH_LONG).show();
+            }
+        })));
+        p.addView(spaced(button("Show song names (allow access)", 52, new View.OnClickListener() {
+            @Override public void onClick(View v) { openListenerSettings(); }
+        })));
         p.addView(spaced(button("Show test message", 52, new View.OnClickListener() {
             @Override public void onClick(View v) { testMessage(); }
         })));
@@ -363,6 +421,7 @@ public class MainActivity extends Activity {
             date.setText(DateFormat.format("EEEE, MMM d", now));
             refreshMessage();   // keeps "5 minutes ago" current
         }
+        refreshSong();
         if (lastFixAt > 0 && SystemClock.uptimeMillis() - lastFixAt > 5000) { lastFixAt = 0; lastSpeedMs = -1; showSpeed(); }
     }
 
@@ -408,9 +467,12 @@ public class MainActivity extends Activity {
         String voice = Speaker.get(this).status();
         s.append("\nVoice: ").append(voice.equals("missing")
             ? "none on this unit. Install \"Speech Services by Google\" from the Play Store." : voice);
+        s.append("\nBluetooth music app: ").append(BtMusic.describe(this));
+        s.append("\nSong names: ").append(MediaWatcher.allowed(this) ? "allowed" : "not allowed yet (tap below, turn on Pod)");
         s.append("\nTip: hold an app button to change which app it opens.");
         info.setText(s);
         speakToggle.setText("Read messages out loud: " + (Speaker.enabled(this) ? "ON" : "OFF"));
+        autoBtToggle.setText("Bluetooth music when phone connects: " + (BtMusic.autoOn(this) ? "ON" : "OFF"));
         hideToggle.setText("Hide buttons when not in use: " + (autoHide() ? "ON" : "OFF"));
     }
 
@@ -495,6 +557,12 @@ public class MainActivity extends Activity {
         catch (Throwable ignored) { }
     }
 
+    private void openListenerSettings() {
+        try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); return; } catch (Throwable ignored) { }
+        try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Throwable ignored) { }
+        Toast.makeText(this, "Find \"Notification access\" and turn on Pod.", Toast.LENGTH_LONG).show();
+    }
+
     private void openHomeSettings() {
         try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); return; } catch (Throwable ignored) { }
         try {
@@ -507,8 +575,10 @@ public class MainActivity extends Activity {
 
     private void askLocation() {
         try {
-            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
-                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
+            // location for the speed, and "hear what's playing" so the orb bumps to the beat
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                    || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.RECORD_AUDIO}, 1);
         } catch (Throwable ignored) { }   // older Android: allowed at install
     }
 

@@ -9,8 +9,8 @@ android {
         // Keep the app on old, simple APIs so it runs on anything from Android 5 up.
         minSdk 21
         targetSdk 28
-        versionCode 5
-        versionName "2.2"
+        versionCode 6
+        versionName "2.3"
     }
     buildTypes {
         release {

@@ -12,7 +12,10 @@ Pod (PC) ──Tailscale──▶ Pod phone app ──truck Wi-Fi──▶ Pod (
   Android Auto, Maps, Music and Radio (hold one to pick its app), plus "All apps".
   Pod reads messages out loud and pops them up over anything (including Android Auto).
   Swipe up for earlier messages. The buttons fade out after 8 seconds; tap anywhere to
-  bring them back (turn this off in settings). It starts by itself when the unit turns on, and can be
+  bring them back (turn this off in settings).
+  Music: when the phone connects over Bluetooth, Pod opens the unit's Bluetooth music page,
+  presses play and comes back. It shows the song and artist with play controls (allow
+  "notification access" for Pod), and the orb bumps to the beat and cycles colors like Pod's app. It starts by itself when the unit turns on, and can be
   set as the home screen. It's built for very slow units (AC8227L): plain Android drawing,
   about 30 frames a second, and only old Android features.
 - **`for-pod-app/TruckLink.java`**: the truck connection, to be added to the existing Pod

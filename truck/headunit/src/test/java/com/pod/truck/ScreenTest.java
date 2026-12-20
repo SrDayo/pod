@@ -45,6 +45,7 @@ public class ScreenTest {
         History.add(androidx(), "New email", "From Mom: call me when you get a chance", System.currentTimeMillis() - 20 * 60000);
         History.add(androidx(), "Reminder", "Pick up the trailer hitch before 5", System.currentTimeMillis() - 3 * 60000);
 
+        MediaWatcher.set("Broken Headphones", "slack", true);
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a = c.get();
         View root = a.getWindow().getDecorView().getRootView();

@@ -38,6 +38,8 @@ public class PodService extends Service {
         if (last != null && lastAt == 0) { lastTitle = last.title; lastText = last.text; lastAt = last.at; }
         try { startForeground(1, Compat.notification(this, "Waiting for Pod")); } catch (Throwable ignored) { }
         listen();
+        BtMusic.listen(this);
+        MediaWatcher.listenForBroadcasts(this);
     }
 
     private void listen() {
