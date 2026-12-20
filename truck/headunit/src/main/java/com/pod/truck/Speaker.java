@@ -2,6 +2,8 @@ package com.pod.truck;
 
 import android.content.Context;
 import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 
@@ -17,6 +19,9 @@ final class Speaker implements TextToSpeech.OnInitListener {
     private TextToSpeech tts;
     private volatile int ready = 0;  // 0 starting, 1 ready, -1 no voice on this unit
     private String pending;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    /** Backup: some units never say "done talking", which would leave the music turned off. */
+    private final Runnable giveBack = new Runnable() { @Override public void run() { OrbView.state = "idle"; release(); } };
     private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
         @Override public void onAudioFocusChange(int change) { }
     };
@@ -70,11 +75,16 @@ final class Speaker implements TextToSpeech.OnInitListener {
         HashMap<String, String> p = new HashMap<>();
         p.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "pod");
         p.put(TextToSpeech.Engine.KEY_PARAM_STREAM, String.valueOf(AudioManager.STREAM_MUSIC));
+        // about 2.5 words a second, plus a little, never more than 30 seconds
+        long ms = Math.min(30000, 3000 + line.split("\\s+").length * 400L);
+        main.removeCallbacks(giveBack);
+        main.postDelayed(giveBack, ms);
         try { tts.speak(line, TextToSpeech.QUEUE_FLUSH, p); } catch (Throwable t) { release(); }
     }
 
     @SuppressWarnings("deprecation")
     private void release() {
+        main.removeCallbacks(giveBack);
         try { audio.abandonAudioFocus(focus); } catch (Throwable ignored) { }
     }
 }
