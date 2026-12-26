@@ -128,7 +128,31 @@ final class TruckLink {
 
     /** Sends one message to the head unit. Returns null if it got there, or why it didn't. */
     String send(String title, String text, String key) {
-        if (!connect(35000)) return state;
+        try {
+            JSONObject j = new JSONObject();
+            j.put("title", title);
+            j.put("text", text);
+            return post("/notify", j, key, 35000);
+        } catch (Exception e) { return e.getMessage(); }
+    }
+
+    /**
+     * Pod's live status, so the truck orb does what the phone orb does.
+     * state: "idle", "listen", "think" or "speak"; mood: Pod's mood name, or null.
+     * Send it whenever it changes (and every ~20 s while not idle: the truck falls back to idle after 30 s of quiet).
+     * Doesn't wait long for the truck: if it isn't connected, the update is just skipped.
+     */
+    String sendState(String podState, String mood, String key) {
+        try {
+            JSONObject j = new JSONObject();
+            j.put("state", podState);
+            if (mood != null) j.put("mood", mood);
+            return post("/state", j, key, 2000);
+        } catch (Exception e) { return e.getMessage(); }
+    }
+
+    private String post(String path, JSONObject j, String key, long waitMs) {
+        if (!connect(waitMs)) return state;
         Network n; InetAddress ip;
         synchronized (lock) { n = network; ip = truckIp; }
         if (n == null || ip == null) return state;
@@ -136,15 +160,12 @@ final class TruckLink {
         handler.postDelayed(idleRelease, IDLE_RELEASE_MS);
         Socket s = null;
         try {
-            JSONObject j = new JSONObject();
-            j.put("title", title);
-            j.put("text", text);
             byte[] body = j.toString().getBytes(UTF8);
             s = n.getSocketFactory().createSocket();
             s.connect(new InetSocketAddress(ip, TRUCK_PORT), 5000);
             s.setSoTimeout(8000);
             OutputStream out = s.getOutputStream();
-            out.write(("POST /notify HTTP/1.1\r\nHost: " + ip.getHostAddress() + "\r\nContent-Type: application/json\r\n"
+            out.write(("POST " + path + " HTTP/1.1\r\nHost: " + ip.getHostAddress() + "\r\nContent-Type: application/json\r\n"
                 + "X-Pod-Token: " + key + "\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n").getBytes(UTF8));
             out.write(body);
             out.flush();

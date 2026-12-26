@@ -39,6 +39,7 @@ public class PodService extends Service {
         try { startForeground(1, Compat.notification(this, "Waiting for Pod")); } catch (Throwable ignored) { }
         listen();
         BtMusic.listen(this);
+        Trip.start(this);
         MediaWatcher.listenForBroadcasts(this);
     }
 
@@ -58,7 +59,8 @@ public class PodService extends Service {
 
     private MiniHttp.Response onRequest(MiniHttp.Request r) {
         if (r.path.startsWith("/ping")) return new MiniHttp.Response(200, "{\"ok\":true,\"app\":\"pod-truck\"}");
-        if (!"POST".equals(r.method) || !r.path.startsWith("/notify"))
+        boolean isState = r.path.startsWith("/state");
+        if (!"POST".equals(r.method) || !(r.path.startsWith("/notify") || isState))
             return new MiniHttp.Response(404, "{\"error\":\"not found\"}");
 
         // Pairing: the first phone that sends a key is remembered, and after that
@@ -69,6 +71,18 @@ public class PodService extends Service {
         if (key.length() < 8) return new MiniHttp.Response(401, "{\"error\":\"missing key\"}");
         if (saved.length() == 0) p.edit().putString("token", key).apply();
         else if (!saved.equals(key)) return new MiniHttp.Response(403, "{\"error\":\"wrong key\"}");
+
+        if (isState) {
+            // Pod's live status from the phone app: {"state": "idle|listen|think|speak", "mood": "..."}
+            try {
+                JSONObject j = new JSONObject(r.body);
+                OrbView.setPhoneState(j.optString("state", "idle"));
+                OrbView.setMood(j.optString("mood", null));
+            } catch (Exception e) {
+                return new MiniHttp.Response(400, "{\"error\":\"bad state\"}");
+            }
+            return new MiniHttp.Response(200, "{\"ok\":true}");
+        }
 
         final String title, text;
         try {
@@ -100,7 +114,32 @@ public class PodService extends Service {
         }
     }
 
-    @Override public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
+    private static boolean greeted = false;
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        Trip.start(this);   // in case location was just allowed
+        if (intent != null && intent.getBooleanExtra("greet", false) && !greeted) {
+            greeted = true;
+            // give the unit a moment to finish starting (audio, Bluetooth) before Pod speaks
+            main.postDelayed(new Runnable() { @Override public void run() { greet(); } }, 10000);
+        }
+        return START_STICKY;
+    }
+
+    static boolean greetOn(Context c) { return prefs(c).getBoolean("greet", true); }
+
+    /** Pod says hi when the truck starts. */
+    private void greet() {
+        if (!greetOn(this)) return;
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        String[] lines = h >= 4 && h < 12 ? new String[]{"Good morning. Have a good drive.", "Morning! Ready when you are.", "Morning. Let's get it."}
+            : h < 17 ? new String[]{"Good afternoon. Let's roll.", "Hey, good to see you. Drive safe.", "Afternoon! Where we headed?"}
+            : h < 22 ? new String[]{"Good evening. Drive safe.", "Evening. Take it easy out there.", "Hey. Let's get you home."}
+            : new String[]{"Late one tonight. Take it easy out there.", "Hey, night owl. Drive safe.", "Late drive, huh? I'm here."};
+        String line = lines[(int) (Math.random() * lines.length)];
+        OrbView.burstAt = android.os.SystemClock.uptimeMillis();
+        Speaker.get(this).sayAlways(line);
+    }
 
     @Override public void onDestroy() {
         listening = false;

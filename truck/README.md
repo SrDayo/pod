@@ -15,7 +15,9 @@ Pod (PC) ──Tailscale──▶ Pod phone app ──truck Wi-Fi──▶ Pod (
   bring them back (turn this off in settings).
   Music: when the phone connects over Bluetooth, Pod opens the unit's Bluetooth music page,
   presses play and comes back. It shows the song and artist with play controls (allow
-  "notification access" for Pod), and the orb bumps to the beat and cycles colors like Pod's app. It starts by itself when the unit turns on, and can be
+  "notification access" for Pod), and the orb bumps to the beat and cycles colors like Pod's app.
+  Trip info under the clock (time, miles, average speed, heading), night mode (dims after
+  sunset), and Pod says hi out loud when the truck starts. It starts by itself when the unit turns on, and can be
   set as the home screen. It's built for very slow units (AC8227L): plain Android drawing,
   about 30 frames a second, and only old Android features.
 - **`for-pod-app/TruckLink.java`**: the truck connection, to be added to the existing Pod
@@ -45,6 +47,16 @@ Content-Type: application/json
 `mood` is optional (chill, happy, hyped, proud, curious, playful, sarcastic, annoyed,
 serious, gentle, calm, sleepy) and colors the orb and background like Pod's app.
 
+Pod's live status (same key), so the truck orb listens, thinks and talks along with the phone:
+
+```
+POST /state
+{"state": "listen", "mood": "curious"}     // state: idle, listen, think or speak
+```
+
+The truck goes back to idle after 30 seconds without an update, so resend it every ~20 s
+while Pod is busy.
+
 The first key it receives is remembered, and after that it only accepts that key.
 **Forget paired phone** in its settings resets it. `GET /ping` answers `{"ok":true}`.
 
@@ -56,6 +68,7 @@ The phone app needs these permissions: `ACCESS_NETWORK_STATE`, `CHANGE_NETWORK_S
 ```java
 TruckLink truck = new TruckLink(context, "AndroidAP_4278", hotspotPassword);
 String err = truck.send("New email", "From Mom: call me", key);   // null means it got there
+truck.sendState("think", "curious", key);                          // whenever Pod's state changes
 ```
 
 Call `send` off the main thread (it can wait about 30 s for the truck's Wi-Fi). Android asks

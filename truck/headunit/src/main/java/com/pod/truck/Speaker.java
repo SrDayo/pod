@@ -60,6 +60,12 @@ final class Speaker implements TextToSpeech.OnInitListener {
         if (p != null) speakNow(p);
     }
 
+    /** Speaks even if reading messages out loud is off (the hello when the truck starts). */
+    void sayAlways(String line) {
+        if (ready == 1) speakNow(line);
+        else if (ready == 0) synchronized (this) { pending = line; }
+    }
+
     void say(String title, String text) {
         if (!enabled(ctx)) return;
         String line = text == null || text.length() == 0 ? title : title + ". " + text;

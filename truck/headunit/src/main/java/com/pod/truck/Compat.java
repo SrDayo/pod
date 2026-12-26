@@ -24,8 +24,11 @@ import java.util.List;
 final class Compat {
     private Compat() { }
 
-    static void startService(Context ctx) {
-        Intent i = new Intent(ctx, PodService.class);
+    static void startService(Context ctx) { startService(ctx, false); }
+
+    /** greet: the unit just turned on, so Pod says hi. */
+    static void startService(Context ctx, boolean greet) {
+        Intent i = new Intent(ctx, PodService.class).putExtra("greet", greet);
         try {
             if (Build.VERSION.SDK_INT >= 26) { ctx.startForegroundService(i); return; }
         } catch (Throwable ignored) { }

@@ -55,6 +55,20 @@ public class OrbView extends View {
     private static final int HALO = 0, O1 = 1, O2 = 2, M1 = 3, M2 = 4, I1 = 5, I2 = 6;
 
     static int[][] palette(String name) { int[][] p = MOODS.get(name); return p == null ? MOODS.get("chill") : p; }
+    /** Pod's state from the phone app (listen, think, speak, idle); falls back to idle if the phone goes quiet. */
+    static volatile String phoneState = "idle";
+    static volatile long phoneStateAt = 0;
+    static void setPhoneState(String s) {
+        if (s == null) s = "idle";
+        phoneState = s; phoneStateAt = SystemClock.uptimeMillis();
+    }
+    /** What the orb shows: the truck's own voice first, then what the phone says Pod is doing. */
+    static String shown() {
+        if ("speak".equals(state)) return "speak";
+        if (SystemClock.uptimeMillis() - phoneStateAt > 30000) return "idle";
+        return phoneState;
+    }
+
     static void setMood(String name) {
         if (name == null || !MOODS.containsKey(name)) return;
         if (!name.equals(mood) && (name.equals("happy") || name.equals("proud") || name.equals("hyped"))) burstAt = SystemClock.uptimeMillis();
@@ -163,11 +177,12 @@ public class OrbView extends View {
         if (W < 2 || H < 2) { schedule(); return; }
         if (now - energyAt > 60000) { energy = energyNow(); energyAt = now; }
         if (bornAt == 0) bornAt = now;
-        boolean speaking = "speak".equals(state);
+        String st = shown();
+        boolean speaking = "speak".equals(st), listening = "listen".equals(st), thinking = "think".equals(st);
         // music: move with it and bump on each big beat (Pod's app does the same)
         MusicBeat mb = MusicBeat.get(getContext());
         mb.poll();
-        boolean dancing = !speaking && (mb.on || MediaWatcher.playing);
+        boolean dancing = !speaking && !listening && !thinking && (mb.on || MediaWatcher.playing);
         if (mb.beat != lastBeat) {
             if (lastBeat >= 0 && mb.on) {
                 beatAt = now;
@@ -184,6 +199,10 @@ public class OrbView extends View {
         if (speaking) {
             float voice = .35f + .25f * (float) Math.sin(t * 9);
             target = .25f + voice * .9f; speed = 2.2f;
+        } else if (listening) {
+            target = .35f + .12f * (float) Math.sin(t * 5); speed = 1.6f;
+        } else if (thinking) {
+            target = .3f; speed = 3.5f;
         } else if (dancing) {
             target = .1f + musicLevel * .4f; speed = .8f + musicLevel;
         } else {
@@ -192,7 +211,7 @@ public class OrbView extends View {
             speed = .5f * e;
         }
         float yawnT = (t % 40) / 3;
-        float yawn = !speaking && !dancing && energy < .65f && yawnT < 1 ? (float) Math.sin(yawnT * Math.PI) * (.65f - energy) / .15f : 0;
+        float yawn = "idle".equals(st) && !dancing && energy < .65f && yawnT < 1 ? (float) Math.sin(yawnT * Math.PI) * (.65f - energy) / .15f : 0;
         level += (target - level) * ease(.12f, dt);
         spin += speed * .016f * dt * 60;
         int[][] goal = palette(dancing ? MUSIC_COLORS[musicColor % MUSIC_COLORS.length] : mood);
@@ -213,7 +232,7 @@ public class OrbView extends View {
         lookX += (glanceX - lookX) * ease(.08f, dt);
         lookY += (glanceY - lookY) * ease(.08f, dt);
         float bounce = wig * (float) Math.sin(t * 22) * .05f;
-        float rest = speaking || dancing ? 1 : .55f + .45f * Math.min(1, energy);   // dimmer late at night
+        float rest = !"idle".equals(st) || dancing ? 1 : .55f + .45f * Math.min(1, energy);   // dimmer late at night
         ga = easeIn;
 
         float base = Math.min(W, H) * (rings ? .16f : .3f);

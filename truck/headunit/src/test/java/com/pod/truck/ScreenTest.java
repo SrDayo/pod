@@ -46,6 +46,13 @@ public class ScreenTest {
         History.add(androidx(), "Reminder", "Pick up the trailer hitch before 5", System.currentTimeMillis() - 3 * 60000);
 
         MediaWatcher.set("Broken Headphones", "slack", true);
+        // a short drive so the trip line has something to show
+        android.location.Location l = new android.location.Location("gps");
+        l.setAccuracy(5); l.setSpeed(15); l.setBearing(50); l.setLatitude(32.78); l.setLongitude(-96.80);
+        Trip.fix(l);
+        android.location.Location l2 = new android.location.Location(l);
+        l2.setLatitude(32.79);
+        Trip.fix(l2);
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a = c.get();
         View root = a.getWindow().getDecorView().getRootView();

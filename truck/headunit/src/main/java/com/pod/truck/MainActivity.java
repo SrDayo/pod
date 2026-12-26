@@ -11,9 +11,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.location.Location;
-import android.location.LocationListener;
-import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -65,9 +62,9 @@ public class MainActivity extends Activity {
     private View settings, history;
     private LinearLayout historyList;
     private GestureDetector gestures;
-    private LocationManager location;
-    private float lastSpeedMs = -1;
-    private long lastFixAt = 0;
+    private TextView trip, nightToggle, greetToggle;
+    private View nightShade;
+    private Boolean nightShown = null;
     private String shownClock = "";
 
     private final Handler handler = new Handler();
@@ -76,16 +73,6 @@ public class MainActivity extends Activity {
     };
     private final BroadcastReceiver onMessage = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { refreshMessage(); orb.pulse(); }
-    };
-    private final LocationListener gps = new LocationListener() {
-        @Override public void onLocationChanged(Location l) {
-            lastFixAt = SystemClock.uptimeMillis();
-            lastSpeedMs = l.hasSpeed() ? l.getSpeed() : -1;
-            showSpeed();
-        }
-        @Override public void onStatusChanged(String p, int s, Bundle b) { }
-        @Override public void onProviderEnabled(String p) { }
-        @Override public void onProviderDisabled(String p) { lastSpeedMs = -1; showSpeed(); }
     };
 
     // ---- small helpers ------------------------------------------------------------------
@@ -142,6 +129,9 @@ public class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(18), dp(12), dp(18), dp(14));
         col.addView(topBar());
+        trip = label(15, DIM, false);
+        trip.setPadding(0, dp(2), 0, 0);
+        col.addView(trip);
 
         orb = new OrbView(this);
         orb.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { orb.wiggle(); } });
@@ -152,6 +142,11 @@ public class MainActivity extends Activity {
         controls = appButtons();
         col.addView(controls);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        // night mode: a dark veil over the screen (taps go straight through it)
+        nightShade = new View(this);
+        nightShade.setBackgroundColor(0x8C000000);
+        nightShade.setVisibility(View.GONE);
+        root.addView(nightShade, new FrameLayout.LayoutParams(-1, -1));
 
         history = historyPanel();
         root.addView(history, new FrameLayout.LayoutParams(-1, -1));
@@ -174,7 +169,6 @@ public class MainActivity extends Activity {
         });
 
         setContentView(root);
-        location = (LocationManager) getSystemService(LOCATION_SERVICE);
         askLocation();
     }
 
@@ -368,6 +362,19 @@ public class MainActivity extends Activity {
         });
         hideToggle = hide;
         p.addView(spaced(hide));
+        Button nightB = button("", 52, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                prefs().edit().putInt("night", (Night.mode(MainActivity.this) + 1) % 3).apply();
+                nightShown = null; applyNight(); refreshInfo();
+            }
+        });
+        nightToggle = nightB;
+        p.addView(spaced(nightB));
+        Button greetB = button("", 52, new View.OnClickListener() {
+            @Override public void onClick(View v) { prefs().edit().putBoolean("greet", !PodService.greetOn(MainActivity.this)).apply(); refreshInfo(); }
+        });
+        greetToggle = greetB;
+        p.addView(spaced(greetB));
         Button autoBt = button("", 52, new View.OnClickListener() {
             @Override public void onClick(View v) { prefs().edit().putBoolean("autobt", !BtMusic.autoOn(MainActivity.this)).apply(); refreshInfo(); }
         });
@@ -422,7 +429,9 @@ public class MainActivity extends Activity {
             refreshMessage();   // keeps "5 minutes ago" current
         }
         refreshSong();
-        if (lastFixAt > 0 && SystemClock.uptimeMillis() - lastFixAt > 5000) { lastFixAt = 0; lastSpeedMs = -1; showSpeed(); }
+        showSpeed();
+        trip.setText(Trip.summary(prefs().getBoolean("kmh", false)));
+        applyNight();
     }
 
     private static CharSequence ago(long at) {
@@ -434,8 +443,9 @@ public class MainActivity extends Activity {
     private void showSpeed() {
         boolean kmh = prefs().getBoolean("kmh", false);
         units.setText(kmh ? "km/h" : "mph");
-        if (lastSpeedMs < 0) { speed.setText("--"); return; }
-        float v = lastSpeedMs * (kmh ? 3.6f : 2.23694f);
+        float ms = Trip.speed();
+        if (ms < 0) { speed.setText("--"); return; }
+        float v = ms * (kmh ? 3.6f : 2.23694f);
         speed.setText(String.valueOf(v < 1 ? 0 : Math.round(v)));
     }
 
@@ -472,6 +482,8 @@ public class MainActivity extends Activity {
         s.append("\nTip: hold an app button to change which app it opens.");
         info.setText(s);
         speakToggle.setText("Read messages out loud: " + (Speaker.enabled(this) ? "ON" : "OFF"));
+        nightToggle.setText("Night mode: " + Night.MODES[Night.mode(this)] + (Night.now(this) ? "  (dark now)" : ""));
+        greetToggle.setText("Say hi when the truck starts: " + (PodService.greetOn(this) ? "ON" : "OFF"));
         autoBtToggle.setText("Bluetooth music when phone connects: " + (BtMusic.autoOn(this) ? "ON" : "OFF"));
         hideToggle.setText("Hide buttons when not in use: " + (autoHide() ? "ON" : "OFF"));
     }
@@ -584,11 +596,24 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         startGps();
+        Compat.startService(this);
     }
 
     private void startGps() {
-        try { location.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, gps); }
-        catch (Throwable ignored) { }   // no permission or no GPS: speed stays "--"
+        Trip.start(getApplicationContext());   // the GPS lives in Pod's background service
+    }
+
+    /** Night mode: dim this screen and lay a dark veil over it once it's dark out. */
+    private void applyNight() {
+        boolean night = Night.now(this);
+        if (nightShown != null && nightShown == night) return;
+        nightShown = night;
+        nightShade.setVisibility(night ? View.VISIBLE : View.GONE);
+        try {
+            android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.screenBrightness = night ? 0.15f : -1f;   // -1: the unit's own brightness
+            getWindow().setAttributes(lp);
+        } catch (Throwable ignored) { }
     }
 
     // ---- lifecycle ----------------------------------------------------------------------
@@ -668,7 +693,6 @@ public class MainActivity extends Activity {
         try { unregisterReceiver(onMessage); } catch (Throwable ignored) { }
         handler.removeCallbacks(tick);
         handler.removeCallbacks(hideControls);
-        try { location.removeUpdates(gps); } catch (Throwable ignored) { }
         super.onPause();
     }
 }
