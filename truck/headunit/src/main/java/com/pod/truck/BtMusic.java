@@ -28,7 +28,7 @@ final class BtMusic {
 
     private BtMusic() { }
 
-    static boolean autoOn(Context c) { return PodService.prefs(c).getBoolean("autobt", true); }
+    static boolean autoOn(Context c) { return PodService.prefs(c).getBoolean("autobt", false); }
 
     /** The Bluetooth music page, or null if this unit doesn't seem to have one. */
     static synchronized ComponentName find(Context c) {
@@ -48,6 +48,8 @@ final class BtMusic {
                 boolean bt = pkg.contains("bluetooth") || pkg.contains(".bt") || pkg.contains("bt.")
                     || label.contains("bluetooth") || label.startsWith("bt") || label.contains("蓝牙");
                 if (!bt || pkg.equals("com.android.bluetooth") || pkg.contains("settings")) continue;
+                // never the hidden test and log tools (like "BT Tool")
+                if (bad(pkg) || bad(label)) continue;
                 PackageInfo info;
                 try { info = pm.getPackageInfo(a.packageName, PackageManager.GET_ACTIVITIES); }
                 catch (Throwable t) { continue; }
@@ -55,14 +57,21 @@ final class BtMusic {
                 for (ActivityInfo ai : info.activities) {
                     if (!ai.exported) continue;
                     String n = ai.name.toLowerCase(Locale.US);
-                    int score = n.contains("music") ? 10 : n.contains("a2dp") ? 9 : n.contains("audio") ? 7 : n.contains("media") ? 6
-                        : n.contains("player") ? 5 : 0;
+                    if (bad(n)) continue;
+                    // only a page that is clearly the music page
+                    int score = n.contains("music") ? 10 : n.contains("a2dp") ? 9 : 0;
                     if (label.contains("music")) score += 3;
                     if (score > bestScore) { bestScore = score; found = new ComponentName(ai.packageName, ai.name); }
                 }
             }
         } catch (Throwable ignored) { }
         return found;
+    }
+
+    private static boolean bad(String s) {
+        for (String w : new String[]{"tool", "test", "log", "engineer", "debug", "mtk", "mock", "factory", "setting"})
+            if (s.contains(w)) return true;
+        return false;
     }
 
     static String describe(Context c) {
